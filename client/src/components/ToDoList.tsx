@@ -17,7 +17,6 @@ import SelectList from "./SelectList";
 import ToDoItem from "./ToDoItem";
 import { useMediaQuery } from "usehooks-ts";
 import { useTodo } from "../context/ToDoContext";
-import { v4 as uuid } from "uuid";
 
 interface ToDoListProps {
   viewedTodos: string;
@@ -52,7 +51,7 @@ const ToDoList: FC<ToDoListProps> = ({ viewedTodos, setViewedTodos }) => {
       <Disclosure as="div" className="z-20 w-full">
         <div className="border-1 bg-taskBox flex w-full flex-col items-center rounded-xl border-solid border-white text-xs shadow-lg">
           {filteredTodos.map((todo) => (
-            <ToDoItem toDo={todo} key={uuid()} />
+            <ToDoItem toDo={todo} key={todo.id} />
           ))}
           <div className="text-primaryText border-1 bg-taskBox flex w-full items-center justify-between rounded-xl border-solid border-white px-5 py-4">
             <span className="w-1/3">

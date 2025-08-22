@@ -10,6 +10,11 @@ const ToDoSchema = new Schema(
       type: Boolean,
       default: false,
     },
+    order: {
+      type: Number,
+      default: () =>Date.now(),
+      index: true,
+    },
     userId: {
       type: Schema.Types.ObjectId,
       ref: "User",

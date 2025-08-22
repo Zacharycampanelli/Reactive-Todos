@@ -2,7 +2,7 @@ import { ToDo, User } from "../models";
 
 export const getTodosByUser = async (req: any, res: any) => {
   try {
-    const todos = await ToDo.find({ userId: req.user._id });
+    const todos = await ToDo.find({ userId: req.user._id }).sort({ order: 1 });
 
     res.status(200).json({ message: "To Dos retrieved successfully", todos });
   } catch (error) {
@@ -35,7 +35,12 @@ export const addToDo = async (req: any, res: any) => {
       return res.status(400).json({ message: "Title must be a string" });
     }
 
-    const toDo = await ToDo.create({ title, completed, userId });
+    const toDo = await ToDo.create({
+      title,
+      completed,
+      userId,
+      order: Date.now(),
+    });
 
     await User.findByIdAndUpdate(userId, { $push: { toDos: toDo._id } });
 
@@ -80,21 +85,57 @@ export const updateToDo = async (req: any, res: any) => {
 export const deleteToDo = async (req: any, res: any) => {
   try {
     const userId = req.user._id;
-    const { todoId } = req.params.id;
-    const toDo = await ToDo.findOneAndDelete(todoId);
+    const todoId = req.params.id;
+    const toDo = await ToDo.findOneAndDelete({ _id: todoId, userId });
 
     if (!toDo) {
       return res.status(404).json({ message: "To Do not found" });
     }
     await User.findByIdAndUpdate(
       userId,
-      { $pull: { todos: todoId } },
+
       { $pull: { toDos: toDo._id } },
     );
 
     res.status(200).json({ message: "To Do deleted successfully", toDo });
   } catch (error) {
     console.error("🚨 Error deleting todo:", error);
+    res.status(400).json({ message: error.message });
+  }
+};
+
+export const reorderToDos = async (req: any, res: any) => {
+  try {
+    const userId = req.user._id;
+    const { orderedIds, orderIds } = req.body;
+    const ids = Array.isArray(orderedIds) ? orderedIds : orderIds;
+    if (!Array.isArray(ids) || ids.length === 0) {
+      return res
+        .status(400)
+        .json({ message: "orderIds must be a non-empty array" });
+    }
+
+    const toDos = await ToDo.find({ _id: { $in: ids }, userId });
+    const allowed = new Set(toDos.map((todo) => todo._id.toString()));
+    const filtered = ids.filter((id) => allowed.has(String(id)));
+    if (filtered.length === 0) {
+      return res.status(400).json({ message: "No valid todos to reorder" });
+    }
+
+    const updatePromises = filtered.map((id, index) => ({
+      updateOne: {
+        filter: { _id: id, userId },
+        update: { $set: { order: index } },
+      },
+    }));
+
+    await ToDo.bulkWrite(updatePromises);
+
+    res
+      .status(200)
+      .json({ message: "To Dos reordered successfully" });
+  } catch (error) {
+    console.error("🚨 Error reordering todos:", error);
     res.status(400).json({ message: error.message });
   }
 };
