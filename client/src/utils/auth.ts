@@ -1,5 +1,31 @@
 const API_URL = import.meta.env.VITE_API_URL;
 
+const isTokenValid = (token: string | null): boolean => {
+  if (!token || token === "null") return false;
+
+  try {
+    // Decode token to check expiration (without verification for client-side)
+
+    const payload = JSON.parse(atob(token.split(".")[1]));
+    const currentTime = Math.floor(Date.now() / 1000);
+
+    return payload.exp > currentTime;
+  } catch (error) {
+    console.error("Token validation error:", error);
+    return false;
+  }
+};
+
+// Clear expired tokens from localStorage
+export const clearExpiredTokens = () => {
+  const token = localStorage.getItem("token");
+  if (!isTokenValid(token)) {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    console.warn("🚨 Invalid or expired token found, clearing...");
+  }
+};
+
 export const handleLogin = async (
   email: string,
   password: string,
@@ -16,7 +42,16 @@ export const handleLogin = async (
     });
 
     const data = await response.json();
-    if (!response.ok) throw new Error(data.message);
+
+    if (!response.ok) {
+      if (data.tokenExpired) {
+        clearExpiredTokens();
+        setMessage("Token expired, please log in again.");
+      } else {
+        setMessage(data.message || "Login failed");
+      }
+      throw new Error(data.message);
+    }
 
     login(data.user, data.token);
     setMessage("Login successful!");
@@ -61,8 +96,9 @@ export const handleRegister = async (
 export const fetchUserData = async () => {
   const token = localStorage.getItem("token");
 
-  if (!token || token === "null") {
-    console.error("🚨 No valid token found in localStorage");
+  if (!isTokenValid(token)) {
+    console.error("🚨 Invalid or expired token found, clearing...");
+    clearExpiredTokens();
     return null;
   }
 
@@ -74,6 +110,17 @@ export const fetchUserData = async () => {
         Authorization: `Bearer ${token}`,
       },
     });
+
+    if (response.status === 401) {
+      const data = await response.json();
+      if (data.tokenExpired) {
+        console.warn("🚨 Token expired, clearing...");
+        clearExpiredTokens();
+        window.location.href = "/";
+      }
+
+      return null;
+    }
 
     if (!response.ok) throw new Error("Failed to fetch user data");
 

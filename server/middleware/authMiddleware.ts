@@ -28,17 +28,41 @@ export const authenticateUser = async (
       req.user = await User.findById(decoded._id).select("-password");
 
       if (!req.user) {
-        res.status(401).json({ message: "Not authorized, user not found" });
+        res.status(401).json({ 
+          message: "Not authorized, user not found",
+          tokenExpired: false 
+        });
         return;
       }
 
       next();
     } catch (error) {
       console.error("🚨 Token Verification Error:", error);
-      res.status(401).json({ message: "Not authorized, invalid token" });
+      
+      // FIX: Better error handling for different token errors
+      if (error.name === 'TokenExpiredError') {
+        res.status(401).json({ 
+          message: "Token expired, please log in again",
+          tokenExpired: true 
+        });
+      } else if (error.name === 'JsonWebTokenError') {
+        res.status(401).json({ 
+          message: "Invalid token format",
+          tokenExpired: false 
+        });
+      } else {
+        res.status(401).json({ 
+          message: "Not authorized, token verification failed",
+          tokenExpired: false 
+        });
+      }
+      return;
     }
   } else {
-    res.status(401).json({ message: "Not authorized, no token" });
+    res.status(401).json({ 
+      message: "Not authorized, no token provided",
+      tokenExpired: false 
+    });
     return;
   }
 };

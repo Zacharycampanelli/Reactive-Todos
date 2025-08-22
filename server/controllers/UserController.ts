@@ -37,11 +37,7 @@ export const login = async (req: any, res: any) => {
       return res.status(400).json({ message: "Invalid credentials" });
     }
 
-    const token = jwt.sign(
-      { _id: user._id },
-      process.env.JWT_SECRET as string,
-      { expiresIn: "1h" },
-    );
+    const token = generateToken(user._id.toString());
 
     res
       .status(200)

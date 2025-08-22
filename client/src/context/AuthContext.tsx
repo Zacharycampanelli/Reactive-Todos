@@ -23,16 +23,45 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return storedUser ? JSON.parse(storedUser) : null;
   });
 
+  // Token validation helper
+  const isTokenValid = (token: string | null): boolean => {
+    if (!token || token === "null") return false;
+    try {
+      const payload = JSON.parse(atob(token.split(".")[1]));
+      const currentTime = Date.now() / 1000;
+      return payload.exp > currentTime;
+    } catch (error) {
+      return false;
+    }
+  };
+  
   useEffect(() => {
     const loadUserData = async () => {
       const token = localStorage.getItem("token");
-      if (!token || token === "null") {
+      if (!isTokenValid(token)) {
+        console.warn("🚨 Invalid or expired token found, clearing...");
+        localStorage.removeItem("user");
+        localStorage.removeItem("token");
+        setUser(null);
         return;
       }
+      
+      try {
       const userData = await fetchUserData();
-      if (userData) setUser(userData);
-      localStorage.setItem("user", JSON.stringify(userData));
-    };
+      if (userData) {setUser(userData);
+      localStorage.setItem("user", JSON.stringify(userData));}
+      else {
+        setUser(null);
+        localStorage.removeItem("user");
+        localStorage.removeItem("token");
+      }
+    } catch (error) {
+      console.error("Error loading user data:", error);
+      setUser(null);
+      localStorage.removeItem("user");
+      localStorage.removeItem("token");
+    }
+  };
     loadUserData();
   }, []);
 
